@@ -25,6 +25,21 @@
           {{ appStore.logFilename }}
         </span>
         <LogFileInput size="xs" @files-selected="$emit('files-selected', $event)" />
+        <UButton
+          v-if="logStore.hasLog"
+          size="xs"
+          color="primary"
+          label="Split flights"
+          icon="i-lucide-scissors"
+          :loading="splitting"
+          :disabled="flightCount < 2"
+          :title="
+            flightCount < 2
+              ? 'This file only contains one flight'
+              : `Save each of the ${flightCount} flights as its own file`
+          "
+          @click="splitFlights"
+        />
       </div>
     </div>
 
@@ -143,7 +158,10 @@
 </template>
 
 <script setup>
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { useToast } from "@nuxt/ui/composables";
+import { saveSplitLog } from "../log_split.js";
+import { trackEvent } from "../analytics.js";
 import { useLogStore } from "../stores/log.js";
 import { useAppStore } from "../stores/app.js";
 import LogFileInput from "./LogFileInput.vue";
@@ -167,6 +185,33 @@ defineEmits([
 const logStore = useLogStore();
 const appStore = useAppStore();
 const traceKey = ref(0);
+
+const toast = useToast();
+const splitting = ref(false);
+const flightCount = computed(() => logStore.flightLog?.getLogCount() ?? 0);
+
+async function splitFlights() {
+  splitting.value = true;
+  try {
+    const result = await saveSplitLog(
+      logStore.flightLogDataArray,
+      appStore.logFilename || "log.BBL",
+      logStore.sourceFileHandle,
+    );
+    if (result) {
+      trackEvent("split_log");
+      toast.add({
+        title: `Saved ${result.names.length} flights`,
+        description: `${result.folder ? `In folder "${result.folder}"` : "To your downloads"}: ${result.names.join(", ")}`,
+        color: "success",
+      });
+    }
+  } catch (error) {
+    toast.add({ title: "Could not split the log", description: String(error.message ?? error), color: "error" });
+  } finally {
+    splitting.value = false;
+  }
+}
 
 function replayTrace() {
   if (traceKey.value === 0) traceKey.value++;

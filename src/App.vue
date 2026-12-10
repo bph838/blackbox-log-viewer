@@ -153,6 +153,7 @@ import { useCraftConfigStore } from "./stores/craftConfig.js";
 import { recheckCraftConfigMatch } from "./log_lifecycle.js";
 import { trackEvent } from "./analytics.js";
 import { openImagine } from "./imagine/handoff.js";
+import { rememberFileHandle } from "./log_split.js";
 import AppToolbar from "./components/AppToolbar.vue";
 import WelcomePage from "./components/WelcomePage.vue";
 import ViewControls from "./components/ViewControls.vue";
@@ -476,7 +477,13 @@ function onDrop(e) {
   const item = e.dataTransfer.items?.[0];
   const entry = item?.webkitGetAsEntry?.();
   if (entry?.isFile) {
-    appStore.loadFiles?.([e.dataTransfer.files[0]]);
+    const file = e.dataTransfer.files[0];
+    // Must be requested before the drop event ends; lets "Split flights" start in the file's folder
+    const handle = item.getAsFileSystemHandle?.().catch(() => null);
+    Promise.resolve(handle).then((resolved) => {
+      if (resolved) rememberFileHandle(file, resolved);
+      appStore.loadFiles?.([file]);
+    });
   }
 }
 onMounted(() => {

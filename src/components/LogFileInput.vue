@@ -1,5 +1,5 @@
 <template>
-  <button v-if="buttonClass" type="button" :class="buttonClass" @click="$refs.fileInput.click()">
+  <button v-if="buttonClass" type="button" :class="buttonClass" @click="openFiles">
     {{ label }}
   </button>
   <UButton
@@ -8,13 +8,13 @@
     color="primary"
     :label="label"
     icon="i-lucide-folder-open"
-    @click="$refs.fileInput.click()"
+    @click="openFiles"
   />
   <input
     ref="fileInput"
     type="file"
     class="hidden"
-    accept=".bbl,.txt,.cfl,.bfl,.log,.avi,.mov,.mp4,.mpeg,.json"
+    :accept="EXTENSIONS.join(',')"
     multiple
     @change="onFileChange"
   />
@@ -22,6 +22,9 @@
 
 <script setup>
 import { ref } from "vue";
+import { rememberFileHandle } from "../log_split.js";
+
+const EXTENSIONS = [".bbl", ".txt", ".cfl", ".bfl", ".log", ".avi", ".mov", ".mp4", ".mpeg", ".json"];
 
 defineProps({
   size: {
@@ -41,6 +44,32 @@ defineProps({
 
 const emit = defineEmits(["files-selected"]);
 const fileInput = ref(null);
+
+// The File System Access picker is preferred where there is one: unlike the file input, it gives a
+// handle, which "Split flights" uses to save next to the original.
+async function openFiles() {
+  if (!globalThis.showOpenFilePicker) {
+    fileInput.value.click();
+    return;
+  }
+
+  try {
+    const handles = await globalThis.showOpenFilePicker({
+      multiple: true,
+      types: [{ description: "Logs and videos", accept: { "application/octet-stream": EXTENSIONS } }],
+    });
+    const files = await Promise.all(
+      handles.map(async (handle) => {
+        const file = await handle.getFile();
+        rememberFileHandle(file, handle);
+        return file;
+      }),
+    );
+    emit("files-selected", files);
+  } catch (error) {
+    if (error.name !== "AbortError") fileInput.value.click();
+  }
+}
 
 function onFileChange(event) {
   const files = event.target.files;

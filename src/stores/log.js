@@ -19,6 +19,8 @@ export const FIRMWARE_CLASSES = Object.values(FIRMWARE_CLASS_MAP);
 export const useLogStore = defineStore("log", () => {
   const flightLog = ref(null);
   const flightLogDataArray = ref(null);
+  // File System Access handle of the loaded log, if the browser gave one
+  const sourceFileHandle = shallowRef(null);
   const currentBlackboxTime = ref(0);
   const hasLog = ref(false);
   const hasVideo = ref(false);
@@ -70,6 +72,7 @@ export const useLogStore = defineStore("log", () => {
   return {
     flightLog,
     flightLogDataArray,
+    sourceFileHandle,
     currentBlackboxTime,
     hasLog,
     hasVideo,

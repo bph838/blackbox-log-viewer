@@ -21,6 +21,7 @@ import { createKeydownHandler } from "./keyboard_handler.js";
 import { upgradeWorkspaceFormat, saveWorkspaces, loadWorkspaces } from "./workspace_io.js";
 import { exportCsv, exportGpx, exportSpectrumToCsv } from "./export_utils.js";
 import { clearIsolation } from "./isolation.js";
+import { getFileHandle, rememberFileHandle } from "./log_split.js";
 import { syncLogToVideo, setVideoOffset, setVideoTime, setVideoInTime, setVideoOutTime, loadVideo, reportVideoError } from "./video_handler.js";
 import { renderLogFileInfo, renderSelectedLogInfo, setSeekBarMode } from "./log_lifecycle.js";
 import { applyAutoTrim } from "./auto_trim.js";
@@ -289,6 +290,7 @@ function BlackboxLogViewer() {
       trackEvent("log_loaded", { file_type: file.name.split(".").pop()?.toLowerCase() });
 
       renderLogFileInfo(file);
+      logStore.sourceFileHandle = getFileHandle(file);
       graphStore.seekBarMode = "avgThrottle";
       playbackStore.currentOffsetCache.log = file.name; // store the name of the loaded log file
       playbackStore.currentOffsetCache.index = null; // and clear the index
@@ -604,7 +606,9 @@ function BlackboxLogViewer() {
         const files = [];
         for (const fileHandler of launchParams.files) {
           console.log("launchQueue file", fileHandler);
-          files.push(await fileHandler.getFile());
+          const file = await fileHandler.getFile();
+          rememberFileHandle(file, fileHandler);
+          files.push(file);
         }
         loadFiles(files);
       });
