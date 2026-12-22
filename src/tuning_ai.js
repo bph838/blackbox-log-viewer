@@ -18,7 +18,19 @@ for (const m of AI_MODELS.models) {
 export const DEFAULT_MODEL = AI_MODELS.defaultModel;
 
 // Models that accept the server-side refusal fallback ("default" routing)
-const REFUSAL_FALLBACK_MODELS = new Set(["claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]);
+const REFUSAL_FALLBACK_MODELS = new Set([
+  "claude-fable-5-1",
+  "claude-opus-5-6",
+  "claude-opus-5-5",
+  "claude-opus-5",
+  "claude-sonnet-5-6",
+  "claude-sonnet-5-5",
+]);
+
+// Models that reject (400) a replayed thinking block if the system prompt or tools differ from when it
+// was written - which happens when a saved conversation is resumed after an app update changes them.
+// These are asked to drop such blocks instead.
+const DROP_MISMATCHED_THINKING_MODELS = new Set(["claude-opus-5-6", "claude-sonnet-5-6"]);
 
 function createClient(apiKey) {
   return new Anthropic({
@@ -348,6 +360,11 @@ export function streamClaude(options, extras, messages, handlers) {
     requestParams.thinking = { type: "adaptive" };
   }
 
+  if (DROP_MISMATCHED_THINKING_MODELS.has(model)) {
+    requestParams.thinking.block_binding = { prefix_mismatch_behavior: "drop_block" };
+    requestParams.betas = [...(requestParams.betas || []), "thinking-binding-controls-2026-08-01"];
+  }
+
   // Effort isn't supported on every model (e.g. Haiku 4.5, which errors if it's sent) - only
   // request it where it's valid
   if (options.effort && (!modelInfo || modelInfo.supportsEffort)) {
@@ -363,7 +380,7 @@ export function streamClaude(options, extras, messages, handlers) {
     requestParams.container = {
       skills: skillIds.map((skillId) => ({ type: "custom", skill_id: skillId, version: "latest" })),
     };
-    requestParams.betas = ["code-execution-2025-08-25", "skills-2025-10-02"];
+    requestParams.betas = [...(requestParams.betas || []), "code-execution-2025-08-25", "skills-2025-10-02"];
     // This app only renders the model's text blocks - there's no file transfer or download
     // mechanism, so any file the code-execution container writes is unreachable and effectively
     // lost. Skills must still answer entirely in chat text rather than treating a written file as
@@ -423,6 +440,11 @@ export function streamClaude(options, extras, messages, handlers) {
 
   stream.on("finalMessage", (response) => {
     if (cancelled) return;
+    // Output that never matched a strict tool's schema can hold half a tool call - use none of it
+    if (response.stop_reason === "schema_enforcement_failed") {
+      onError("Claude's suggestion came back malformed, so it was discarded. Please try again.");
+      return;
+    }
     onFinal(response, estimateCostUsd(model, response.usage), summariseUsage(response));
   });
 

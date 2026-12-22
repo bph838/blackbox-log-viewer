@@ -13,8 +13,8 @@
       "modelAvailabe": false
     },
     {
-      "id": "claude-opus-5-5",
-      "displayName": "Claude Opus 5.5",
+      "id": "claude-opus-5-6",
+      "displayName": "Claude Opus 5.6",
       "description": "highly capable",
       "supportsAdaptiveThinking": true,
       "supportsEffort": true,
@@ -24,9 +24,30 @@
       "modelAvailabe": false
     },
     {
+      "id": "claude-opus-5-5",
+      "displayName": "Claude Opus 5.5",
+      "description": "previous generation",
+      "supportsAdaptiveThinking": true,
+      "supportsEffort": true,
+      "pricePerMillionInputTokens": 4.0,
+      "pricePerMillionOutputTokens": 20.0,
+      "pricePerMillionCacheReadTokens": 0.2,
+      "modelAvailabe": false
+    },
+    {
+      "id": "claude-sonnet-5-6",
+      "displayName": "Claude Sonnet 5.6",
+      "description": "faster, cheaper",
+      "supportsAdaptiveThinking": true,
+      "supportsEffort": true,
+      "pricePerMillionInputTokens": 2.0,
+      "pricePerMillionOutputTokens": 10.0,
+      "pricePerMillionCacheReadTokens": 0.1
+    },
+    {
       "id": "claude-sonnet-5-5",
       "displayName": "Claude Sonnet 5.5",
-      "description": "faster, cheaper",
+      "description": "previous generation",
       "supportsAdaptiveThinking": true,
       "supportsEffort": true,
       "pricePerMillionInputTokens": 2.0,

@@ -156,6 +156,8 @@ describe("buildPromptText", () => {
 describe("usage and cost", () => {
   it("prices cache reads at the model's own rate, or a tenth of input", () => {
     const usage = { cache_read_input_tokens: 1e6 };
+    expect(estimateCostUsd("claude-opus-5-6", usage)).toBeCloseTo(0.2);
+    expect(estimateCostUsd("claude-sonnet-5-6", usage)).toBeCloseTo(0.1);
     expect(estimateCostUsd("claude-opus-5-5", usage)).toBeCloseTo(0.2);
     expect(estimateCostUsd("claude-sonnet-5-5", usage)).toBeCloseTo(0.2);
     expect(estimateCostUsd("claude-haiku-4-5", usage)).toBeCloseTo(0.1);
@@ -233,6 +235,39 @@ describe("cancelling a request", () => {
     expect(onChunk).not.toHaveBeenCalled();
     expect(onResult).not.toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
+
+    vi.doUnmock("@anthropic-ai/sdk");
+  });
+
+  it("sends the 5.6 request shape and discards a reply that failed schema enforcement", async () => {
+    const stream = makeStream();
+    let params;
+    vi.resetModules();
+    vi.doMock("@anthropic-ai/sdk", () => ({
+      default: class {
+        constructor() {
+          this.beta = { messages: { stream: (p) => ((params = p), stream) } };
+        }
+      },
+    }));
+    const { ask } = await import("./tuning_ai.js");
+
+    const onResult = vi.fn();
+    const onError = vi.fn();
+    ask({ apiKey: "k", model: "claude-sonnet-5-6", question: "why?", skillIds: ["s"] }, onResult, onError);
+
+    expect(params.thinking).toEqual({ type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } });
+    expect(params.betas).toEqual([
+      "thinking-binding-controls-2026-08-01",
+      "code-execution-2025-08-25",
+      "skills-2025-10-02",
+      "server-side-fallback-2026-07-01",
+    ]);
+    expect(params.fallbacks).toBe("default");
+
+    stream.handlers.finalMessage({ stop_reason: "schema_enforcement_failed", content: [], usage: {} });
+    expect(onError).toHaveBeenCalled();
+    expect(onResult).not.toHaveBeenCalled();
 
     vi.doUnmock("@anthropic-ai/sdk");
   });
