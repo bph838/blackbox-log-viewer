@@ -51,7 +51,8 @@
       "supportsAdaptiveThinking": true,
       "supportsEffort": true,
       "pricePerMillionInputTokens": 2.0,
-      "pricePerMillionOutputTokens": 10.0
+      "pricePerMillionOutputTokens": 10.0,
+      "modelAvailabe": false
     },
     {
       "id": "claude-haiku-5-5",
